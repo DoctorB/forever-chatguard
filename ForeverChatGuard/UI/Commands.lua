@@ -23,7 +23,8 @@ function Commands.FormatReason(entry)
   if reason == "CUSTOM_TERM" then
     return format(l.REASON_CUSTOM_TERM, Normalize.EscapeForDisplay(tostring(entry.detail or "")))
   elseif reason == "DUPLICATE" then
-    return format(l.REASON_DUPLICATE, ns.runtime and ns.runtime.db.duplicate.windowSeconds or entry.detail or 0)
+    local window = ns.runtime and ns.runtime.db.duplicate.windowSeconds or entry.detail or 0
+    return format(entry.ruleId == "channels" and l.REASON_DUPLICATE_CHANNELS or l.REASON_DUPLICATE, window)
   elseif reason == "FLOOD" then
     local flood = ns.runtime and ns.runtime.db.flood
     return format(l.REASON_FLOOD, flood and flood.maxMessages or entry.detail or 0, flood and flood.windowSeconds or 0)
@@ -353,7 +354,14 @@ handlers.dup = function(runtime, args, out)
   local l = L()
   local value = args[2]
   local ok, err, extra
-  if value == "on" or value == "off" then
+  if value == "channels" then
+    local flag = args[3]
+    if flag ~= "on" and flag ~= "off" then
+      reportError(out, "channels " .. tostring(flag or ""))
+      return
+    end
+    ok, err, extra = runtime.store:SetDuplicateAcrossChannels(flag == "on")
+  elseif value == "on" or value == "off" then
     ok, err, extra = runtime.store:SetDuplicate(value == "on", nil)
   else
     ok, err, extra = runtime.store:SetDuplicate(nil, tonumber(value or ""))
@@ -364,6 +372,7 @@ handlers.dup = function(runtime, args, out)
   end
   local d = runtime.db.duplicate
   out(format(l.DUP_MSG, d.enabled and l.ON or l.OFF, d.windowSeconds))
+  out(d.acrossChannels and l.DUP_CHANNELS_ON or l.DUP_CHANNELS_OFF)
 end
 
 handlers.flood = function(runtime, args, out)

@@ -13,6 +13,10 @@ ns.Core.Engine = Engine
 
 local LIMITS = Defaults.LIMITS
 
+-- Duplicate-history channel when repeats count across channels. Real channel
+-- keys are printable identities, so a control byte cannot collide.
+local ALL_CHANNELS = "all"
+
 Engine.REASONS = {
   PASS = true, DISABLED = true, OUT_OF_SCOPE = true, SELF = true,
   ALLOWLIST = true, BLOCKLIST = true, CUSTOM_TERM = true, DUPLICATE = true,
@@ -134,7 +138,8 @@ function Engine:Evaluate(message)
   local isDuplicate, isFlood = false, false
   if self.capabilities.stateful then
     if db.duplicate.enabled then
-      isDuplicate = self.duplicates:Check(author, channel, compare, now, db.duplicate.windowSeconds)
+      local dupChannel = db.duplicate.acrossChannels and ALL_CHANNELS or channel
+      isDuplicate = self.duplicates:Check(author, dupChannel, compare, now, db.duplicate.windowSeconds)
     end
     if db.flood.enabled then
       isFlood = self.flood:Record(author, channel, now, db.flood.windowSeconds, db.flood.maxMessages)
@@ -151,7 +156,7 @@ function Engine:Evaluate(message)
     end
   end
   if isDuplicate then
-    return suppress("DUPLICATE", nil, db.duplicate.windowSeconds)
+    return suppress("DUPLICATE", db.duplicate.acrossChannels and "channels" or nil, db.duplicate.windowSeconds)
   end
   if isFlood then
     return suppress("FLOOD", nil, db.flood.maxMessages)

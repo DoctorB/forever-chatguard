@@ -22,6 +22,7 @@ T.Case("first run: observe mode, no channels, terms off", function()
   T.Eq(next(db.channels), nil)
   T.Eq(db.duplicate.enabled, true)
   T.Eq(db.duplicate.windowSeconds, 30)
+  T.Eq(db.duplicate.acrossChannels, false)
   T.Eq(db.flood.enabled, false)
   T.Eq(db.flood.windowSeconds, 10)
   T.Eq(db.flood.maxMessages, 5)
@@ -65,7 +66,7 @@ T.Case("invalid fields are repaired individually", function()
     enabled = "yes",
     mode = "nuke",
     channels = { ["zone:2"] = "Trade", [5] = "x", ["zone:9"] = {} },
-    duplicate = { enabled = true, windowSeconds = 500 },
+    duplicate = { enabled = true, windowSeconds = 500, acrossChannels = "yes" },
     flood = { enabled = true, windowSeconds = 2.5, maxMessages = 31 },
     customTerms = { enabled = true, list = {
       { id = 1, text = "ok" },
@@ -89,6 +90,7 @@ T.Case("invalid fields are repaired individually", function()
   T.Eq(db.channels["zone:2"], "Trade")
   T.Eq(db.channels["zone:9"], nil)
   T.Eq(db.duplicate.windowSeconds, 30)
+  T.Eq(db.duplicate.acrossChannels, false)
   T.Eq(db.flood.enabled, true)
   T.Eq(db.flood.windowSeconds, 10)
   T.Eq(db.flood.maxMessages, 5)

@@ -19,6 +19,8 @@ Everything happens on your computer, follows rules you can read, and can be undo
 ### 🔁 Repeated messages
 Hides the same text from the same player in the same channel within 30 seconds (adjustable from 5 to 120). Matching is exact and smart: colours and extra spaces are ignored, but prices and item links are not. "WTS bag 10g" and "WTS bag 100g" are different messages, and so are two different items with the same name.
 
+**Across channels** *(optional)*: the same advert pasted into Trade, General and LookingForGroup at once? Type `/fcg dup channels on` and you see it once; the copies in your other watched channels are caught too.
+
 ### 🌊 Burst limit *(optional)*
 Hides messages from a player who sends more than 5 messages in 10 seconds in one channel. Both numbers are adjustable.
 
@@ -68,6 +70,7 @@ The interface follows your game language, with English as the fallback.
 | `/fcg term add <text>` · `remove` · `preview` · `on` · `off` | Manage your terms |
 | `/fcg allow <Name>` · `/fcg block <Name>` | Author lists, e.g. `/fcg block Mira Stonefist` (`unallow` / `unblock` to remove) |
 | `/fcg dup on` · `off` · `<seconds>` | Repeated-message rule |
+| `/fcg dup channels on` · `off` | Count repeats across all watched channels |
 | `/fcg flood on` · `off` · `<seconds> <messages>` | Burst rule |
 | `/fcg reset` | Restore defaults (asks for confirmation) |
 
@@ -81,7 +84,7 @@ The same player, in the same channel, posting the same text within 30 seconds.
 Example: a player posts `WTS [Copper Bar] x20, 5g each` at 12:00:00 and again at 12:00:10 and 12:00:20. You see the first one; the next two are hidden. At 12:00:30 the window has passed, so the next copy is shown once more and a new 30-second window starts. Hidden copies never extend the window, so a player who keeps advertising is still seen about twice a minute, not never.
 
 **Will it hide a normal "LFG Deadmines" from two different players?**
-No. Repeats are counted per player: two people asking the same thing are two different messages. The same text in Trade and in General is also treated separately.
+No. Repeats are counted per player: two people asking the same thing are two different messages. The same text in Trade and in General is also treated separately, unless you turn on `/fcg dup channels on`: then a copy in another watched channel counts as a repeat, still only from the same player.
 
 **The same advert, but with a different price?**
 Shown. `WTS bag 10g` and `WTS bag 100g` are different messages. Different items with the same name are different too, because ChatGuard compares the item link, not just its visible name. Only colours, extra spaces and upper/lower case are ignored.

@@ -39,7 +39,7 @@ function Defaults.NewDB()
     enabled = true,
     mode = "observe",
     channels = {},
-    duplicate = { enabled = true, windowSeconds = 30 },
+    duplicate = { enabled = true, windowSeconds = 30, acrossChannels = false },
     flood = { enabled = false, windowSeconds = 10, maxMessages = 5 },
     customTerms = { enabled = false, nextId = 1, list = {} },
     allowlist = {},

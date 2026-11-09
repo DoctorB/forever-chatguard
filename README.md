@@ -5,7 +5,7 @@ Local, transparent and reversible noise control for **public chat** in
 literal terms that *you* choose, while keeping normal conversation, group
 calls and legitimate trading visible.
 
-**Version 1.0.0** for WoW Forever 1.60.1 (Interface 16001).
+**Version 1.1.0** for WoW Forever 1.60.1 (Interface 16001).
 
 ## What it does
 
@@ -15,6 +15,10 @@ calls and legitimate trading visible.
   (5–120 s). Exact match after harmless normalization: colours removed, spaces
   collapsed, A–Z lowercased. Prices, digits and item links are kept, so
   `10g` ≠ `100g` and two different items with the same name are different.
+- **Repeats across channels (off by default).** With `/fcg dup channels on`
+  the same text from the same author counts as a repeat in any watched
+  channel: the first copy shows, the copies pasted into the other channels
+  within the window are caught too. Channels you do not watch are never read.
 - **Bursts (off by default).** More than 5 messages from one author in one
   channel within 10 s (both adjustable).
 - **Your terms (off by default).** Literal words or phrases, case-insensitive
@@ -58,6 +62,7 @@ automatic reports or messages. Chat text is never saved to disk.
 | `/fcg term add/remove/preview/on/off <text>` | Literal terms |
 | `/fcg allow`, `block`, `unallow`, `unblock <Name>` | Author lists (`Name Surname` works; realm optional) |
 | `/fcg dup on/off/<seconds>` | Repeated-text rule |
+| `/fcg dup channels on/off` | Count repeats across all watched channels |
 | `/fcg flood on/off` or `/fcg flood <seconds> <messages>` | Burst rule |
 | `/fcg reset`, then `/fcg reset confirm` | Restore defaults |
 

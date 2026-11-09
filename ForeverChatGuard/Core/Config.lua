@@ -161,6 +161,11 @@ function Config.Validate(src)
     elseif dup.windowSeconds ~= nil then
       bad()
     end
+    if type(dup.acrossChannels) == "boolean" then
+      db.duplicate.acrossChannels = dup.acrossChannels
+    elseif dup.acrossChannels ~= nil then
+      bad()
+    end
   elseif dup ~= nil then
     bad()
   end
@@ -341,6 +346,15 @@ function Store:SetDuplicate(enabled, windowSeconds)
   local windowChanged = windowSeconds ~= nil and windowSeconds ~= self.db.duplicate.windowSeconds
   if windowSeconds ~= nil then self.db.duplicate.windowSeconds = windowSeconds end
   return self:Changed(windowChanged and "windows" or "rules", "duplicate")
+end
+
+-- Repeats across all watched channels instead of one channel at a time.
+-- The duplicate history is keyed differently, so it starts over.
+function Store:SetDuplicateAcrossChannels(enabled)
+  if type(enabled) ~= "boolean" then return false, "INVALID_VALUE" end
+  local changed = enabled ~= self.db.duplicate.acrossChannels
+  self.db.duplicate.acrossChannels = enabled
+  return self:Changed(changed and "windows" or "rules", "duplicate")
 end
 
 function Store:SetFlood(enabled, windowSeconds, maxMessages)

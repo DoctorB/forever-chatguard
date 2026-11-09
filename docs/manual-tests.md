@@ -27,6 +27,7 @@ degli utenti (issue GitHub) e con le versioni successive.
 | 11 | Convivenza con un altro addon chat (nome e versione) | Entrambi funzionanti | | | **da eseguire** |
 | 12 | API opzionale assente | Degrado spiegato; chat visibile | — | — | non applicabile su questo client (API presenti); coperto da `tests/test_adapter.lua` |
 | 13 | Icona nella lista AddOns (riavvio completo del client) | Scudo di ChatGuard al posto del punto di domanda | 70450 | 2026-10-21 | ✅ scudo mostrato nella lista AddOns della selezione personaggio |
+| 14 | `/fcg dup channels on`, stesso testo in due canali privati osservati | Seconda copia «avrebbe nascosto» con motivo «in a watched channel»; con `off` passa | | | **da eseguire** |
 
 Limiti aperti da riportare insieme ai risultati: contesti con argomenti
 secret, comportamento in istanze/encounter, eventuali differenze tra build.

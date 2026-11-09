@@ -3,6 +3,15 @@
 All notable changes to Forever ChatGuard. Versions follow `MAJOR.MINOR.PATCH`;
 pre-releases carry an explicit `-alpha.N` / `-beta.N` suffix.
 
+## 1.1.0 - 2026-11-09
+
+### New
+
+- **The same advert in several channels is shown only once.** Some players
+  paste the same message into Trade, General and other channels at the same
+  time. Type `/fcg dup channels on` and you will see it just once. It is off
+  until you turn it on, and `/fcg dup channels off` turns it off again.
+
 ## 1.0.2 - 2026-11-05
 
 ### Changed
