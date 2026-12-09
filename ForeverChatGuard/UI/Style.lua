@@ -154,6 +154,10 @@ function Style.CloseButton(parent, size, onClick)
   return button
 end
 
+-- Light knob on the gold track: on and off read at a glance (in game 2026-12-09
+-- the dark knob was hard to see).
+local KNOB_ON = { 0.98, 0.96, 0.90 }
+
 -- On/off switch: 36x20 track with a 14x14 knob; gold when on, grey when off.
 -- Drawn inside `parent` (usually a clickable row); SetOn(boolean) repaints.
 function Style.Switch(parent)
@@ -163,16 +167,16 @@ function Style.Switch(parent)
   switch.track = Style.Rect(switch, P.track, "ARTWORK")
   switch.track:SetAllPoints()
   switch.knob = switch:CreateTexture(nil, "OVERLAY")
-  switch.knob:SetSize(14, 14)
+  switch.knob:SetSize(16, 16)
   function switch.SetOn(self, on)
     self.on = on and true or false
     paint(self.track, self.on and P.gold or P.track)
-    paint(self.knob, self.on and P.ink or P.dim)
+    paint(self.knob, self.on and KNOB_ON or P.dim)
     self.knob:ClearAllPoints()
     if self.on then
-      self.knob:SetPoint("RIGHT", self, "RIGHT", -3, 0)
+      self.knob:SetPoint("RIGHT", self, "RIGHT", -2, 0)
     else
-      self.knob:SetPoint("LEFT", self, "LEFT", 3, 0)
+      self.knob:SetPoint("LEFT", self, "LEFT", 2, 0)
     end
   end
   switch:SetOn(false)

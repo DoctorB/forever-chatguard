@@ -239,7 +239,7 @@ T.Case("settings panel: status says plainly what ChatGuard is doing", function()
   end)
   local w = frame.widgets
   T.Eq(w.state.text, "Observing 2 channels: nothing is hidden")
-  T.Eq(w.session.text, "This session: 0 messages checked, 0 would be hidden.")
+  T.Eq(w.session.text, "This session: 0 checked, 0 would be hidden.")
   T.Eq(w.quarantine.label.text, "Quarantine (0)")
   runtime.store:SetEnabled(false)
   T.Eq(w.state.text, "Off: every message passes unchanged")

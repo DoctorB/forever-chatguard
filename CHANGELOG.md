@@ -3,6 +3,13 @@
 All notable changes to Forever ChatGuard. Versions follow `MAJOR.MINOR.PATCH`;
 pre-releases carry an explicit `-alpha.N` / `-beta.N` suffix.
 
+## 1.2.1 - 2026-12-09
+
+### Fixed
+
+- Settings window: the line with this session's numbers fits on one line,
+  and the on/off switches are easier to read at a glance.
+
 ## 1.2.0 - 2026-12-09
 
 ### New
