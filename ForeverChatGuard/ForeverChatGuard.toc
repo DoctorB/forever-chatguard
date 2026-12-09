@@ -3,7 +3,7 @@
 ## Notes: Local, transparent and reversible public chat noise filter for WoW Forever. Starts in observe mode.
 ## Notes-itIT: Filtro locale, trasparente e reversibile del rumore nella chat pubblica per WoW Forever. Si avvia in osservazione.
 ## Author: DoctorB
-## Version: 1.1.0
+## Version: 1.2.0
 ## SavedVariables: ForeverChatGuardDB
 ## IconTexture: Interface\AddOns\ForeverChatGuard\Media\icon
 
@@ -18,5 +18,6 @@ Core/Rules.lua
 Core/Engine.lua
 Adapters/Forever.lua
 UI/Commands.lua
+UI/Style.lua
 UI/Panel.lua
 UI/Quarantine.lua

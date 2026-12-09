@@ -32,24 +32,26 @@ function Commands.FormatReason(entry)
   return l["REASON_" .. tostring(reason)]
 end
 
+-- Display-safe preview of a quarantine entry's text (visible part, capped).
+function Commands.PreviewText(entry)
+  local _, text = Normalize.Text(entry.text or "")
+  if #text > PREVIEW_CHARS then
+    text = Normalize.TruncateUTF8(text, PREVIEW_CHARS) .. "..."
+  end
+  return Normalize.EscapeForDisplay(text)
+end
+
 -- One-line, display-safe summary of a quarantine entry.
 function Commands.FormatEntry(entry, fullText)
   local l = L()
-  local text = entry.text or ""
-  if not fullText then
-    local _, visible = Normalize.Text(text)
-    text = visible
-    if #text > PREVIEW_CHARS then
-      text = Normalize.TruncateUTF8(text, PREVIEW_CHARS) .. "..."
-    end
-  end
+  local text = fullText and Normalize.EscapeForDisplay(entry.text or "") or Commands.PreviewText(entry)
   return format("[%d] %s %s %s (%s): %s -- %s",
     entry.seq,
     entry.receivedAt or "--:--:--",
     Normalize.EscapeForDisplay(tostring(entry.channelLabel or "?")),
     Normalize.EscapeForDisplay(tostring(entry.authorLabel or "?")),
     entry.hidden and l.QUARANTINE_HIDDEN or l.QUARANTINE_WOULD,
-    Normalize.EscapeForDisplay(text),
+    text,
     Commands.FormatReason(entry))
 end
 
@@ -74,6 +76,18 @@ function Commands.StatusLines(runtime, options)
   if not (options and options.compact) then
     lines[#lines + 1] = format(l.STATUS_DIAGNOSTICS, c.oversized, c.unreadable, c.engineErrors, c.cachedCallbacks)
   end
+  for _, line in ipairs(Commands.StatusNotes(runtime)) do
+    lines[#lines + 1] = line
+  end
+  return lines
+end
+
+-- Warnings that need the player's attention (capabilities, test mode,
+-- suspended filtering, saved-settings problems, list conflicts).
+function Commands.StatusNotes(runtime)
+  local l = L()
+  local db, engine, adapter = runtime.db, runtime.engine, runtime.adapter
+  local lines = {}
   if not engine.capabilities.stateful then
     lines[#lines + 1] = l.STATUS_STATEFUL_OFF
   end

@@ -28,6 +28,7 @@ degli utenti (issue GitHub) e con le versioni successive.
 | 12 | API opzionale assente | Degrado spiegato; chat visibile | — | — | non applicabile su questo client (API presenti); coperto da `tests/test_adapter.lua` |
 | 13 | Icona nella lista AddOns (riavvio completo del client) | Scudo di ChatGuard al posto del punto di domanda | 70450 | 2026-10-21 | ✅ scudo mostrato nella lista AddOns della selezione personaggio |
 | 14 | `/fcg dup channels on`, stesso testo in due canali privati osservati | Seconda copia «avrebbe nascosto» con motivo «in a watched channel»; con `off` passa | | | **da eseguire** |
+| 15 | Nuove finestre 1.2.0: `/fcg config` e `/fcg quarantine` (riavvio completo: nuovo file `UI/Style.lua`) | Stile scuro piatto senza errori; frase di stato corretta; interruttori, × sulle parole, Invio aggiunge, caselle canali; etichette «HIDDEN»/«WOULD HIDE», pagine 1-5; Esc chiude | | | **da eseguire** |
 
 Limiti aperti da riportare insieme ai risultati: contesti con argomenti
 secret, comportamento in istanze/encounter, eventuali differenze tra build.

@@ -99,13 +99,13 @@ Terms match anywhere in the message, also inside longer words, so "gold" also ma
 Never. There is no built-in word list. It only filters what you add.
 
 **I missed something important. Can I get it back?**
-Yes. Open `/fcg quarantine`: every hidden message of the current session is there with time, channel, author and reason. *Show text* displays the full message. *Allow author* means that player is always shown from now on.
+Yes. Open `/fcg quarantine`: every hidden message of the current session is there with time, channel, author and reason. *Show text* displays the full message. *Always show author* means that player is always shown from now on.
 
 **Does it ever touch whispers, party, raid or guild chat?**
 No. Only the public channels you tick (Trade, General, custom channels, Say, Yell). Your own messages are never filtered either.
 
 **A friend keeps getting caught. What do I do?**
-Add them to the allow list: `/fcg allow Mira Stonefist`, or *Allow author* in the quarantine. The allow list always wins, even over the block list.
+Add them to the allow list: `/fcg allow Mira Stonefist`, or *Always show author* in the quarantine. The allow list always wins, even over the block list.
 
 **Does it report or ignore players in the game?**
 No. ChatGuard never sends messages, reports, invites, and it never changes your in-game ignore list. Everything stays local.

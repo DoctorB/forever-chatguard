@@ -3,6 +3,22 @@
 All notable changes to Forever ChatGuard. Versions follow `MAJOR.MINOR.PATCH`;
 pre-releases carry an explicit `-alpha.N` / `-beta.N` suffix.
 
+## 1.2.0 - 2026-12-09
+
+### New
+
+- **Cleaner settings window.** A new flat, dark look. The top of the window
+  tells you in one sentence what ChatGuard is doing right now, for example
+  "Filtering 3 channels" or "Observing 3 channels: nothing is hidden", with
+  how many messages it checked and hid this session.
+- **Remove your words with one click.** Your words are shown as small tags:
+  click the cross on a tag to remove that word. Type a new word and press
+  Enter (or click Add) to add it.
+- **Clearer quarantine window.** Every message shows a written label,
+  HIDDEN or WOULD HIDE, followed by the author, the channel, the time, the
+  start of the text and the reason, with "Show text" and "Always show
+  author" next to it.
+
 ## 1.1.0 - 2026-11-09
 
 ### New

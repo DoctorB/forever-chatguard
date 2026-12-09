@@ -1,103 +1,156 @@
 -- Quarantine window (spec §4, §11): local, session-only, never re-sends text
 -- to any chat channel. Chat text is rendered with every "|" escaped, so
 -- colours, links and textures from other players are shown as plain text.
+-- "Hidden" and "would hide" differ by their written tag, not only by colour.
 local _, ns = ...
 
+local Normalize = ns.Core.Normalize
 local Commands = ns.UI.Commands
+local Style = ns.UI.Style
+local P = Style.PALETTE
+local Place, TextWidth = Style.Place, Style.TextWidth
 
 local Quarantine = {}
 ns.UI.Quarantine = Quarantine
 
-local ROWS = 8
-local WIDTH = 640
-local PAD = 20
-local TOP = 34
-local ROW_HEIGHT = 50
-local BUTTON_WIDTH = 120
-local TEXT_WIDTH = WIDTH - 2 * PAD - BUTTON_WIDTH - 16
+local ROWS = 5
+local WIDTH = 700
+local PAD = 18
+local HEADER = 56
+local CONTENT = WIDTH - 2 * PAD
+local ROW_HEIGHT = 72
+local LIST_TOP = HEADER + 14
+local LIST_HEIGHT = ROWS * ROW_HEIGHT + 2
+local FOOTER = 52
+local HEIGHT = LIST_TOP + LIST_HEIGHT + 14 + FOOTER
+local ROW_PAD = 14
+local LINK_W, ALLOW_W = 84, 150
+local TEXT_WIDTH = CONTENT - 2 - 2 * ROW_PAD - LINK_W - 4 - ALLOW_W - 14
 
-local function button(parent, text, width, onClick)
-  local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-  b:SetSize(width, 22)
-  b:SetText(text)
-  b:SetScript("OnClick", onClick)
-  return b
+local function newRow(list, index, runtime)
+  local L = ns.L
+  local row = CreateFrame("Frame", nil, list)
+  row:SetSize(CONTENT - 2, ROW_HEIGHT)
+  Place(row, list, 1, 1 + (index - 1) * ROW_HEIGHT)
+  if index < ROWS then
+    local divider = Style.Rect(row, P.line)
+    divider:SetHeight(1)
+    divider:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+    divider:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
+  end
+
+  row.tag = CreateFrame("Frame", nil, row)
+  row.tag:SetHeight(18)
+  Style.Box(row.tag, P.goldShade, P.goldShade)
+  row.tagText = Style.Label(row.tag, 10, P.goldLight, "CENTER")
+  row.tagText:SetPoint("CENTER", row.tag, "CENTER", 0, 0)
+  Place(row.tag, row, ROW_PAD, 10)
+
+  row.author = Style.Label(row, 12, P.text)
+  row.meta = Style.Label(row, 11, P.muted)
+  row.text = Style.Label(row, 12, P.soft)
+  row.text:SetWidth(TEXT_WIDTH)
+  if row.text.SetMaxLines then row.text:SetMaxLines(1) end
+  Place(row.text, row, ROW_PAD, 34)
+  row.reason = Style.Label(row, 11, P.dim)
+  row.reason:SetWidth(TEXT_WIDTH)
+  Place(row.reason, row, ROW_PAD, 52)
+
+  row.allow = Style.Button(row, L.PANEL_ALLOW_AUTHOR, ALLOW_W, 26, "secondary", function()
+    if row.entry then
+      Commands.Execute(runtime, "allowentry " .. row.entry.seq, ns.Print)
+      Quarantine.Refresh()
+    end
+  end)
+  Place(row.allow, row, CONTENT - 2 - ROW_PAD - ALLOW_W, math.floor((ROW_HEIGHT - 26) / 2))
+  row.show = Style.Button(row, L.PANEL_SHOW_TEXT, LINK_W, 26, "link", function()
+    if row.entry then
+      Commands.Execute(runtime, "show " .. row.entry.seq, ns.Print)
+    end
+  end)
+  Place(row.show, row, CONTENT - 2 - ROW_PAD - ALLOW_W - 4 - LINK_W, math.floor((ROW_HEIGHT - 26) / 2))
+  return row
+end
+
+local function fillRow(row, entry)
+  local L = ns.L
+  row.entry = entry
+  row.tagText:SetWidth(0) -- measure the natural width
+  if entry.hidden then
+    row.tag:SetBoxColors(P.goldShade, P.goldShade)
+    row.tagText:SetTextColor(P.goldLight[1], P.goldLight[2], P.goldLight[3])
+    row.tagText:SetText(L.QUARANTINE_TAG_HIDDEN)
+  else
+    row.tag:SetBoxColors(P.tag, P.buttonBorder)
+    row.tagText:SetTextColor(P.muted[1], P.muted[2], P.muted[3])
+    row.tagText:SetText(L.QUARANTINE_TAG_WOULD)
+  end
+  local tagW = TextWidth(row.tagText) + 14
+  row.tag:SetWidth(tagW)
+  row.tagText:SetWidth(tagW - 4)
+
+  local x = ROW_PAD + tagW + 8
+  row.author:SetWidth(0)
+  row.author:SetText(Normalize.EscapeForDisplay(tostring(entry.authorLabel or "?")))
+  local authorW = math.min(TextWidth(row.author), 180)
+  row.author:SetWidth(authorW)
+  Place(row.author, row, x, 12)
+  x = x + authorW + 8
+  row.meta:SetText(Normalize.EscapeForDisplay(tostring(entry.channelLabel or "?"))
+    .. " \194\183 " .. (entry.receivedAt or "--:--:--"))
+  row.meta:SetWidth(math.max(ROW_PAD + TEXT_WIDTH - x, 40))
+  Place(row.meta, row, x, 13)
+
+  row.text:SetText(Commands.PreviewText(entry))
+  row.reason:SetText(Commands.FormatReason(entry) or "")
 end
 
 local function build(runtime)
   local L = ns.L
-  local frame = CreateFrame("Frame", "ForeverChatGuardQuarantine", UIParent, "BasicFrameTemplateWithInset")
-  frame:SetSize(WIDTH, TOP + 12 + ROWS * ROW_HEIGHT + 52)
-  frame:SetPoint("CENTER", 40, -40)
-  frame:SetClampedToScreen(true)
-  frame:SetMovable(true)
-  frame:EnableMouse(true)
-  frame:RegisterForDrag("LeftButton")
-  frame:SetScript("OnDragStart", frame.StartMoving)
-  frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
-  frame:SetFrameStrata("DIALOG")
-  frame:Hide()
-  if type(UISpecialFrames) == "table" then
-    table.insert(UISpecialFrames, "ForeverChatGuardQuarantine")
-  end
-  if frame.TitleText then
-    frame.TitleText:SetText(L.ADDON_TITLE .. " - " .. L.PANEL_QUARANTINE)
-  end
+  local frame = Style.Window("ForeverChatGuardQuarantine", WIDTH, HEIGHT, HEADER)
+  frame:ClearAllPoints()
+  frame:SetPoint("CENTER", UIParent, "CENTER", 40, -40)
+  Style.Tooltip(frame.closeButton, L.PANEL_CLOSE)
 
-  local empty = frame:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-  empty:SetPoint("TOP", 0, -(TOP + 40))
-  empty:SetWidth(WIDTH - 2 * PAD)
-  empty:SetText(L.QUARANTINE_EMPTY)
-  frame.empty = empty
+  frame.title = Style.Label(frame, 15, P.gold)
+  frame.title:SetText(L.PANEL_QUARANTINE)
+  Place(frame.title, frame, PAD, 21)
+  frame.subtitle = Style.Label(frame, 12, P.muted)
+
+  frame.list = CreateFrame("Frame", nil, frame)
+  Style.Box(frame.list, P.card, P.border)
+  frame.list:SetSize(CONTENT, LIST_HEIGHT)
+  Place(frame.list, frame, PAD, LIST_TOP)
+
+  frame.empty = Style.Label(frame.list, 12, P.dim, "CENTER")
+  frame.empty:SetWidth(CONTENT - 40)
+  Place(frame.empty, frame.list, 20, math.floor(LIST_HEIGHT / 2) - 8)
+  frame.empty:SetText(L.QUARANTINE_EMPTY)
 
   frame.offset = 0
   frame.rows = {}
   for index = 1, ROWS do
-    local row = CreateFrame("Frame", nil, frame)
-    row:SetSize(WIDTH - 2 * PAD, ROW_HEIGHT - 4)
-    row:SetPoint("TOPLEFT", PAD, -(TOP + 8 + (index - 1) * ROW_HEIGHT))
-    local text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    text:SetPoint("TOPLEFT")
-    text:SetWidth(TEXT_WIDTH)
-    text:SetHeight(ROW_HEIGHT - 6)
-    text:SetJustifyH("LEFT")
-    text:SetJustifyV("TOP")
-    if text.SetWordWrap then text:SetWordWrap(true) end
-    if text.SetMaxLines then text:SetMaxLines(3) end
-    row.text = text
-    local show = button(row, L.PANEL_SHOW_TEXT, BUTTON_WIDTH, function()
-      if row.entry then
-        Commands.Execute(runtime, "show " .. row.entry.seq, ns.Print)
-      end
-    end)
-    show:SetPoint("TOPRIGHT", 0, 0)
-    local allow = button(row, L.PANEL_ALLOW_AUTHOR, BUTTON_WIDTH, function()
-      if row.entry then
-        Commands.Execute(runtime, "allowentry " .. row.entry.seq, ns.Print)
-        Quarantine.Refresh()
-      end
-    end)
-    allow:SetPoint("TOPRIGHT", show, "BOTTOMRIGHT", 0, -2)
-    frame.rows[index] = row
+    frame.rows[index] = newRow(frame.list, index, runtime)
   end
 
-  frame.prev = button(frame, L.PANEL_PREV, 110, function()
-    frame.offset = math.max(0, frame.offset - ROWS)
-    Quarantine.Refresh()
-  end)
-  frame.prev:SetPoint("BOTTOMLEFT", PAD - 4, 16)
-  frame.next = button(frame, L.PANEL_NEXT, 110, function()
+  local footerY = HEIGHT - FOOTER
+  local rule = Style.Rect(frame, P.line)
+  rule:SetHeight(1)
+  rule:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -footerY)
+  rule:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -footerY)
+  frame.page = Style.Label(frame, 12, P.muted)
+  frame.page:SetWidth(200)
+  Place(frame.page, frame, PAD, footerY + 19)
+  frame.next = Style.Button(frame, L.PANEL_NEXT, 100, 28, "secondary", function()
     frame.offset = frame.offset + ROWS
     Quarantine.Refresh()
   end)
-  frame.next:SetPoint("LEFT", frame.prev, "RIGHT", 8, 0)
-  local page = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  page:SetWidth(180)
-  page:SetJustifyH("LEFT")
-  page:SetPoint("LEFT", frame.next, "RIGHT", 12, 0)
-  frame.page = page
-  local close = button(frame, L.PANEL_CLOSE, 110, function() frame:Hide() end)
-  close:SetPoint("BOTTOMRIGHT", -(PAD - 4), 16)
+  Place(frame.next, frame, WIDTH - PAD - 100, footerY + 12)
+  frame.prev = Style.Button(frame, L.PANEL_PREV, 100, 28, "secondary", function()
+    frame.offset = math.max(0, frame.offset - ROWS)
+    Quarantine.Refresh()
+  end)
+  Place(frame.prev, frame, WIDTH - PAD - 100 - 8 - 100, footerY + 12)
 
   frame:SetScript("OnShow", function() Quarantine.Refresh() end)
   Quarantine.frame, Quarantine.runtime = frame, runtime
@@ -113,14 +166,20 @@ function Quarantine.Refresh()
   if frame.offset >= total then
     frame.offset = math.max(0, total - (total - 1) % ROWS - 1)
   end
+
+  frame.subtitle:SetText(string.format(L.QUARANTINE_SUBTITLE, total))
+  local subtitleX = PAD + TextWidth(frame.title) + 10
+  frame.subtitle:SetWidth(WIDTH - subtitleX - 56)
+  Place(frame.subtitle, frame, subtitleX, 23)
+
   for index = 1, ROWS do
     local row = frame.rows[index]
     local entry = entries[frame.offset + index]
-    row.entry = entry
     if entry then
-      row.text:SetText(Commands.FormatEntry(entry, false))
+      fillRow(row, entry)
       row:Show()
     else
+      row.entry = nil
       row:Hide()
     end
   end
@@ -132,8 +191,8 @@ function Quarantine.Refresh()
     frame.page:SetText(string.format(L.QUARANTINE_PAGE, frame.offset + 1,
       math.min(frame.offset + ROWS, total), total))
   end
-  frame.prev:SetEnabled(frame.offset > 0)
-  frame.next:SetEnabled(frame.offset + ROWS < total)
+  frame.prev:SetActive(frame.offset > 0)
+  frame.next:SetActive(frame.offset + ROWS < total)
 end
 
 -- Returns true when the window could be shown on this client.

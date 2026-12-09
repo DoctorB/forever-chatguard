@@ -1,56 +1,34 @@
--- Settings panel (spec §11). Built lazily on /fcg config from basic frame
--- widgets only; no protected actions, so it is safe to open in combat.
+-- Settings panel (spec §11). Built lazily on /fcg config from basic frames
+-- only (no templates, no protected actions), so it is safe to open in combat.
 -- Every switch goes through Config.Store, the single validation path.
 --
--- Layout: one left column at PAD; every element is placed by Layout() with
--- a running vertical cursor using the measured height of its text, so
--- wrapped help lines can never overlap the next row or leave the frame.
+-- Layout: one column of cards inside PAD; layout() places every element
+-- with a running vertical cursor using the measured height of its text, so
+-- wrapped lines can never overlap the next row or leave the frame.
 local _, ns = ...
 
 local Normalize = ns.Core.Normalize
 local Commands = ns.UI.Commands
+local Style = ns.UI.Style
+local P = Style.PALETTE
+local Place, TextHeight, TextWidth = Style.Place, Style.TextHeight, Style.TextWidth
 
 local Panel = {}
 ns.UI.Panel = Panel
 
-local WIDTH = 500
-local PAD = 20
-local TOP = 34                 -- below the template title bar
-local BOTTOM = 52              -- room for the bottom buttons
+local WIDTH = 560
+local PAD = 18
+local HEADER = 56
 local CONTENT = WIDTH - 2 * PAD
-local CHECK = 26               -- checkbox size
-local INDENT = CHECK + 4       -- label/help column next to a checkbox
+local INSET = 16               -- horizontal padding inside a card
+local SECTION_GAP = 14
+local SWITCH_W, SWITCH_H = 36, 20
+local QUARANTINE_W = 124
+local ADD_W = 80
+local CHIP_H = 24
 local MAX_CHANNELS = 12
 local CHANNEL_COLUMNS = 2
-
-local function fontString(parent, template, width)
-  local fs = parent:CreateFontString(nil, "OVERLAY", template)
-  fs:SetJustifyH("LEFT")
-  fs:SetJustifyV("TOP")
-  fs:SetWidth(width)
-  if fs.SetWordWrap then fs:SetWordWrap(true) end
-  if fs.SetSpacing then fs:SetSpacing(2) end
-  return fs
-end
-
-local function button(parent, text, width, onClick)
-  local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-  b:SetSize(width, 22)
-  b:SetText(text)
-  b:SetScript("OnClick", onClick)
-  return b
-end
-
-local function place(region, frame, x, y)
-  region:ClearAllPoints()
-  region:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -y)
-end
-
-local function textHeight(fs)
-  local text = fs:GetText()
-  if not text or text == "" then return 0 end
-  return math.ceil(fs:GetStringHeight())
-end
+local CHANNEL_ROW = 26
 
 local function displayList(keys)
   local L = ns.L
@@ -68,40 +46,82 @@ local function sortedKeys(map)
   return keys
 end
 
+local function card(frame)
+  local holder = CreateFrame("Frame", nil, frame)
+  Style.Box(holder, P.card, P.border)
+  return holder
+end
+
+local function sectionHeader(frame, text)
+  local label = Style.Label(frame, 11, P.muted)
+  label:SetText(string.upper(text))
+  return label
+end
+
+local function hover(button)
+  local light = button:CreateTexture(nil, "HIGHLIGHT")
+  light:SetAllPoints()
+  light:SetColorTexture(1, 1, 1, 0.04)
+end
+
+-- One removable chip per custom word; created on demand, reused afterwards.
+local function newChip(frame, runtime)
+  local L = ns.L
+  local chip = CreateFrame("Frame", nil, frame)
+  Style.Box(chip, P.button, P.buttonBorder)
+  chip:SetHeight(CHIP_H)
+  chip.label = Style.Label(chip, 12, P.text)
+  chip.label:SetPoint("TOPLEFT", chip, "TOPLEFT", 10, -6)
+  chip.remove = CreateFrame("Button", nil, chip)
+  chip.remove:SetSize(16, 16)
+  hover(chip.remove)
+  local cross = chip.remove:CreateTexture(nil, "ARTWORK")
+  cross:SetSize(10, 10)
+  cross:SetPoint("CENTER")
+  cross:SetTexture("Interface\\Buttons\\UI-StopButton")
+  Style.Tooltip(chip.remove, function()
+    return string.format(L.PANEL_TERM_REMOVE, chip.label:GetText() or "")
+  end)
+  chip.remove:SetScript("OnClick", function()
+    if chip.termId then
+      Commands.Execute(runtime, "term remove " .. chip.termId, ns.Print)
+      Panel.Refresh()
+    end
+  end)
+  return chip
+end
+
 function Panel.Build(runtime)
   local L = ns.L
   local store, db = runtime.store, runtime.db
-  local frame = CreateFrame("Frame", "ForeverChatGuardPanel", UIParent, "BasicFrameTemplateWithInset")
-  frame:SetSize(WIDTH, 600)
-  frame:SetPoint("CENTER")
-  frame:SetClampedToScreen(true)
-  frame:SetMovable(true)
-  frame:EnableMouse(true)
-  frame:RegisterForDrag("LeftButton")
-  frame:SetScript("OnDragStart", frame.StartMoving)
-  frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
-  frame:SetFrameStrata("DIALOG")
-  frame:Hide()
-  if type(UISpecialFrames) == "table" then
-    table.insert(UISpecialFrames, "ForeverChatGuardPanel") -- Escape closes
-  end
-  if frame.TitleText then
-    frame.TitleText:SetText(L.ADDON_TITLE)
-  else
-    local title = fontString(frame, "GameFontNormal", CONTENT)
-    title:SetPoint("TOP", 0, -6)
-    title:SetJustifyH("CENTER")
-    title:SetText(L.ADDON_TITLE)
-  end
-
+  local frame = Style.Window("ForeverChatGuardPanel", WIDTH, 600, HEADER)
   local w = {}
-  w.statusHeader = fontString(frame, "GameFontNormal", CONTENT)
-  w.statusHeader:SetText(L.PANEL_STATUS)
-  w.status = fontString(frame, "GameFontHighlightSmall", CONTENT)
+  frame.widgets = w
 
-  w.rulesHeader = fontString(frame, "GameFontNormal", CONTENT)
-  w.rulesHeader:SetText(L.PANEL_RULES)
+  local icon = frame:CreateTexture(nil, "ARTWORK")
+  icon:SetSize(20, 20)
+  icon:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -18)
+  icon:SetTexture("Interface\\AddOns\\ForeverChatGuard\\Media\\icon")
+  w.title = Style.Label(frame, 15, P.gold)
+  w.title:SetText(L.ADDON_TITLE)
+  Place(w.title, frame, PAD + 30, 21)
+  Style.Tooltip(frame.closeButton, L.PANEL_CLOSE)
 
+  -- Status card: plain sentence, session counters, warnings, quarantine.
+  w.statusCard = card(frame)
+  w.dot = Style.Rect(w.statusCard, P.dim)
+  w.dot:SetSize(10, 10)
+  local textWidth = CONTENT - 2 * INSET - 24 - QUARANTINE_W - 12
+  w.state = Style.Wrap(Style.Label(w.statusCard, 14, P.text), textWidth)
+  w.session = Style.Wrap(Style.Label(w.statusCard, 12, P.muted), textWidth)
+  w.notes = Style.Wrap(Style.Label(w.statusCard, 11, P.goldLight), textWidth)
+  w.quarantine = Style.Button(w.statusCard, L.PANEL_QUARANTINE, QUARANTINE_W, 30, "secondary", function()
+    if ns.UI.Quarantine then ns.UI.Quarantine.Show(runtime) end
+  end)
+
+  -- Rules: label, grey explanation, switch. The whole row is clickable.
+  w.rulesHeader = sectionHeader(frame, L.PANEL_RULES)
+  w.rulesCard = card(frame)
   local toggles = {
     { L.PANEL_ENABLED, L.PANEL_ENABLED_HELP,
       function() return db.enabled end,
@@ -125,77 +145,95 @@ function Panel.Build(runtime)
       function() return db.customTerms.enabled end,
       function(v) store:SetTermsEnabled(v) end },
   }
+  local labelWidth = CONTENT - 2 * INSET - SWITCH_W - 16
   w.toggles = {}
   for index = 1, #toggles do
     local spec = toggles[index]
-    local check = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
-    check:SetSize(CHECK, CHECK)
-    local label = fontString(frame, "GameFontNormal", CONTENT - INDENT)
+    local row = CreateFrame("Button", nil, w.rulesCard)
+    hover(row)
+    local label = Style.Wrap(Style.Label(row, 13, P.text), labelWidth)
     label:SetText(spec[1])
-    local help = fontString(frame, "GameFontHighlightSmall", CONTENT - INDENT)
+    local help = Style.Wrap(Style.Label(row, 11, P.muted), labelWidth)
     help:SetText(spec[2])
-    check:SetScript("OnClick", function(self)
-      spec[4](self:GetChecked() and true or false)
+    local switch = Style.Switch(row)
+    local divider = Style.Rect(w.rulesCard, P.line)
+    divider:SetHeight(1)
+    row:SetScript("OnClick", function()
+      spec[4](not spec[3]())
       Panel.Refresh()
     end)
-    w.toggles[index] = { check = check, label = label, help = help, get = spec[3] }
+    w.toggles[index] = { row = row, label = label, help = help, switch = switch, divider = divider, get = spec[3] }
   end
 
-  w.termsHeader = fontString(frame, "GameFontNormal", CONTENT)
-  w.termsHeader:SetText(L.PANEL_MY_TERMS)
-  w.termsNote = fontString(frame, "GameFontHighlightSmall", CONTENT)
-  w.termsNote:SetText(L.TERM_NOTE)
-  local addWidth = 120
-  w.termBox = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
-  w.termBox:SetSize(CONTENT - addWidth - 16, 22)
+  -- My words: removable chips, input and Add button (Enter adds too).
+  w.termsHeader = sectionHeader(frame, L.PANEL_MY_TERMS)
+  w.termsCard = card(frame)
+  w.termsEmpty = Style.Label(w.termsCard, 12, P.dim)
+  w.termsEmpty:SetText(L.PANEL_TERMS_EMPTY)
+  w.chips = {}
+  w.termBox = CreateFrame("EditBox", nil, w.termsCard)
   w.termBox:SetAutoFocus(false)
+  w.termBox:SetFontObject("GameFontHighlight")
+  w.termBox:SetTextInsets(10, 10, 0, 0)
   w.termBox:SetMaxBytes(ns.Core.Defaults.LIMITS.maxRuleBytes + 1)
-  w.addTerm = button(frame, L.PANEL_TERM_ADD, addWidth, function()
+  w.termBox:EnableMouse(true)
+  Style.Box(w.termBox, P.window, P.buttonBorder)
+  w.termBox:SetSize(CONTENT - 2 * INSET - ADD_W - 8, 28)
+  w.placeholder = Style.Label(w.termBox, 12, P.dim)
+  w.placeholder:SetPoint("LEFT", w.termBox, "LEFT", 10, 0)
+  w.placeholder:SetText(L.PANEL_TERM_PLACEHOLDER)
+  local function updatePlaceholder()
+    local empty = (w.termBox:GetText() or "") == ""
+    if empty and not w.termBox:HasFocus() then w.placeholder:Show() else w.placeholder:Hide() end
+  end
+  w.addTerm = Style.Button(w.termsCard, L.PANEL_TERM_ADD, ADD_W, 28, "secondary", function()
     Commands.Execute(runtime, "term add " .. (w.termBox:GetText() or ""), ns.Print)
     w.termBox:SetText("")
     w.termBox:ClearFocus()
+    updatePlaceholder()
     Panel.Refresh()
   end)
   w.termBox:SetScript("OnEnterPressed", function() w.addTerm:Click() end)
   w.termBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-  w.termsList = fontString(frame, "GameFontHighlightSmall", CONTENT)
+  w.termBox:SetScript("OnEditFocusGained", updatePlaceholder)
+  w.termBox:SetScript("OnEditFocusLost", updatePlaceholder)
+  w.termBox:SetScript("OnTextChanged", updatePlaceholder)
+  Style.Tooltip(w.termBox, L.TERM_NOTE)
 
-  w.channelsHeader = fontString(frame, "GameFontNormal", CONTENT)
-  w.channelsHeader:SetText(L.PANEL_CHANNELS)
-  w.channelsHint = fontString(frame, "GameFontHighlightSmall", CONTENT)
-  w.channelsHint:SetText(L.PANEL_CHANNELS_HINT)
+  -- Channels to watch: flat check boxes in two columns.
+  w.channelsHeader = sectionHeader(frame, L.PANEL_CHANNELS)
+  w.channelsCard = card(frame)
+  w.channelsEmpty = Style.Wrap(Style.Label(w.channelsCard, 12, P.dim), CONTENT - 2 * INSET)
+  w.channelsEmpty:SetText(L.PANEL_CHANNELS_EMPTY)
   w.channels = {}
-  local columnWidth = CONTENT / CHANNEL_COLUMNS
+  local columnWidth = (CONTENT - 2 * INSET) / CHANNEL_COLUMNS
   for index = 1, MAX_CHANNELS do
-    local check = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
-    check:SetSize(CHECK, CHECK)
-    local label = fontString(frame, "GameFontHighlight", columnWidth - INDENT - 6)
-    if label.SetWordWrap then label:SetWordWrap(false) end
-    check:SetScript("OnClick", function(self)
+    local slot = CreateFrame("Button", nil, w.channelsCard)
+    slot:SetSize(columnWidth - 8, 18)
+    hover(slot)
+    slot.check = Style.Check(slot)
+    slot.check:SetPoint("TOPLEFT", slot, "TOPLEFT", 0, -1)
+    slot.label = Style.Label(slot, 13, P.text)
+    slot.label:SetWidth(columnWidth - 8 - 24)
+    slot.label:SetPoint("TOPLEFT", slot, "TOPLEFT", 24, -2)
+    slot:SetScript("OnClick", function(self)
       local item = self.item
       if not item then return end
-      if self:GetChecked() then
-        store:SelectChannel(item.key, item.label)
-      else
+      if item.selected then
         store:UnselectChannel(item.key)
+      else
+        store:SelectChannel(item.key, item.label)
       end
       Panel.Refresh()
     end)
-    w.channels[index] = { check = check, label = label }
+    w.channels[index] = slot
   end
 
-  w.authorsHeader = fontString(frame, "GameFontNormal", CONTENT)
-  w.authorsHeader:SetText(L.PANEL_AUTHORS)
-  w.authors = fontString(frame, "GameFontHighlightSmall", CONTENT)
+  -- Footer: author lists (edited with slash commands).
+  w.footerRule = Style.Rect(frame, P.line)
+  w.footerRule:SetHeight(1)
+  w.authors = Style.Wrap(Style.Label(frame, 11, P.dim), CONTENT)
 
-  w.quarantine = button(frame, L.PANEL_QUARANTINE, 140, function()
-    if ns.UI.Quarantine then ns.UI.Quarantine.Show(runtime) end
-  end)
-  w.quarantine:SetPoint("BOTTOMLEFT", PAD - 4, 16)
-  w.close = button(frame, L.PANEL_CLOSE, 110, function() frame:Hide() end)
-  w.close:SetPoint("BOTTOMRIGHT", -(PAD - 4), 16)
-
-  frame.widgets = w
   frame:SetScript("OnShow", function() Panel.Refresh() end)
   -- Never keep keyboard focus once the panel is closed.
   frame:SetScript("OnHide", function() w.termBox:ClearFocus() end)
@@ -210,54 +248,166 @@ end
 -- Positions every element from the top with a running cursor.
 local function layout(frame)
   local w = frame.widgets
-  local y = TOP + 6
-  local function text(fs, x, gapAfter)
-    place(fs, frame, x, y)
-    y = y + textHeight(fs) + (gapAfter or 0)
+  local y = HEADER + 16
+
+  -- Status card.
+  local textX = INSET + 24
+  local inner = 14
+  Place(w.state, w.statusCard, textX, inner)
+  inner = inner + TextHeight(w.state) + 3
+  Place(w.session, w.statusCard, textX, inner)
+  inner = inner + TextHeight(w.session)
+  if TextHeight(w.notes) > 0 then
+    inner = inner + 6
+    Place(w.notes, w.statusCard, textX, inner)
+    inner = inner + TextHeight(w.notes)
   end
+  local statusH = math.max(inner + 14, 58)
+  w.statusCard:SetSize(CONTENT, statusH)
+  Place(w.statusCard, frame, PAD, y)
+  Place(w.dot, w.statusCard, INSET, 18)
+  Place(w.quarantine, w.statusCard, CONTENT - INSET - QUARANTINE_W, math.floor((statusH - 30) / 2))
+  y = y + statusH + SECTION_GAP
 
-  text(w.statusHeader, PAD, 4)
-  text(w.status, PAD, 14)
-
-  text(w.rulesHeader, PAD, 6)
+  -- Rules.
+  Place(w.rulesHeader, frame, PAD + 2, y)
+  y = y + TextHeight(w.rulesHeader) + 6
+  local rowY = 6
   for index = 1, #w.toggles do
-    local row = w.toggles[index]
-    place(row.check, frame, PAD - 4, y - 4)
-    place(row.label, frame, PAD + INDENT, y)
-    y = y + textHeight(row.label) + 2
-    place(row.help, frame, PAD + INDENT, y)
-    y = y + math.max(textHeight(row.help), CHECK - textHeight(row.label) - 6) + 10
+    local t = w.toggles[index]
+    local labelH, helpH = TextHeight(t.label), TextHeight(t.help)
+    local rowH = math.max(9 + labelH + 2 + helpH + 9, SWITCH_H + 18)
+    t.row:SetSize(CONTENT - 2, rowH)
+    Place(t.row, w.rulesCard, 1, rowY)
+    Place(t.label, t.row, INSET - 1, 9)
+    Place(t.help, t.row, INSET - 1, 9 + labelH + 2)
+    Place(t.switch, t.row, CONTENT - 2 - INSET + 1 - SWITCH_W, math.floor((rowH - SWITCH_H) / 2))
+    rowY = rowY + rowH
+    if index < #w.toggles then
+      t.divider:ClearAllPoints()
+      t.divider:SetPoint("TOPLEFT", w.rulesCard, "TOPLEFT", INSET, -rowY)
+      t.divider:SetPoint("TOPRIGHT", w.rulesCard, "TOPRIGHT", -INSET, -rowY)
+      t.divider:Show()
+    else
+      t.divider:Hide()
+    end
   end
-  y = y + 4
+  w.rulesCard:SetSize(CONTENT, rowY + 6)
+  Place(w.rulesCard, frame, PAD, y)
+  y = y + rowY + 6 + SECTION_GAP
 
-  text(w.termsHeader, PAD, 4)
-  text(w.termsNote, PAD, 6)
-  place(w.termBox, frame, PAD + 6, y) -- the template draws its border outside
-  w.addTerm:ClearAllPoints()
-  w.addTerm:SetPoint("TOPRIGHT", frame, "TOPLEFT", WIDTH - PAD, -y)
-  y = y + 28
-  text(w.termsList, PAD, 14)
+  -- My words: chips flow left to right and wrap.
+  Place(w.termsHeader, frame, PAD + 2, y)
+  y = y + TextHeight(w.termsHeader) + 6
+  local inside = 12
+  local chipX, chipRows, maxX = INSET, 0, CONTENT - INSET
+  local anyChip = false
+  for index = 1, #w.chips do
+    local chip = w.chips[index]
+    if chip.termId then
+      if not anyChip then chipRows = 1 end
+      local width = chip:GetWidth()
+      if anyChip and chipX + width > maxX then
+        chipX = INSET
+        chipRows = chipRows + 1
+      end
+      Place(chip, w.termsCard, chipX, inside + (chipRows - 1) * (CHIP_H + 6))
+      chipX = chipX + width + 6
+      anyChip = true
+    end
+  end
+  if anyChip then
+    w.termsEmpty:Hide()
+    inside = inside + chipRows * (CHIP_H + 6) - 6 + 10
+  else
+    w.termsEmpty:Show()
+    Place(w.termsEmpty, w.termsCard, INSET, inside)
+    inside = inside + TextHeight(w.termsEmpty) + 10
+  end
+  Place(w.termBox, w.termsCard, INSET, inside)
+  Place(w.addTerm, w.termsCard, CONTENT - INSET - ADD_W, inside)
+  inside = inside + 28 + 12
+  w.termsCard:SetSize(CONTENT, inside)
+  Place(w.termsCard, frame, PAD, y)
+  y = y + inside + SECTION_GAP
 
-  text(w.channelsHeader, PAD, 4)
-  text(w.channelsHint, PAD, 6)
-  local columnWidth = CONTENT / CHANNEL_COLUMNS
+  -- Channels to watch.
+  Place(w.channelsHeader, frame, PAD + 2, y)
+  y = y + TextHeight(w.channelsHeader) + 6
+  local columnWidth = (CONTENT - 2 * INSET) / CHANNEL_COLUMNS
   local shown = 0
   for index = 1, #w.channels do
     local slot = w.channels[index]
     if slot.item then
       local column = shown % CHANNEL_COLUMNS
-      local rowY = y + math.floor(shown / CHANNEL_COLUMNS) * CHECK
-      place(slot.check, frame, PAD - 4 + column * columnWidth, rowY)
-      place(slot.label, frame, PAD + INDENT + column * columnWidth, rowY + 6)
+      Place(slot, w.channelsCard, INSET + column * columnWidth, 12 + math.floor(shown / CHANNEL_COLUMNS) * CHANNEL_ROW)
       shown = shown + 1
     end
   end
-  y = y + math.ceil(shown / CHANNEL_COLUMNS) * CHECK + 12
+  local channelsH = 12 + math.ceil(shown / CHANNEL_COLUMNS) * CHANNEL_ROW - (CHANNEL_ROW - 18) + 12
+  -- Say and Yell are always listed; until a public channel is seen, say so.
+  if w.onlyLocalChannels then
+    w.channelsEmpty:Show()
+    Place(w.channelsEmpty, w.channelsCard, INSET, channelsH - 2)
+    channelsH = channelsH - 2 + TextHeight(w.channelsEmpty) + 12
+  else
+    w.channelsEmpty:Hide()
+  end
+  w.channelsCard:SetSize(CONTENT, channelsH)
+  Place(w.channelsCard, frame, PAD, y)
+  y = y + channelsH + 16
 
-  text(w.authorsHeader, PAD, 4)
-  text(w.authors, PAD, 0)
+  -- Footer.
+  w.footerRule:ClearAllPoints()
+  w.footerRule:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -y)
+  w.footerRule:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -y)
+  y = y + 12
+  Place(w.authors, frame, PAD, y)
+  y = y + TextHeight(w.authors) + 12
 
-  frame:SetHeight(y + BOTTOM)
+  frame:SetHeight(y)
+end
+
+-- Plain sentence for the status card and the colour of its dot.
+local function stateText(runtime)
+  local L = ns.L
+  local db = runtime.db
+  local channels = 0
+  for _ in pairs(db.channels) do channels = channels + 1 end
+  if not db.enabled then
+    return L.PANEL_STATE_OFF, P.dim, false
+  elseif channels == 0 then
+    return L.PANEL_STATE_NO_CHANNELS, P.dim, false
+  elseif db.mode == "filter" and runtime.adapter.caps.filter then
+    return channels == 1 and L.PANEL_STATE_FILTER_ONE or string.format(L.PANEL_STATE_FILTER, channels), P.green, true
+  end
+  return channels == 1 and L.PANEL_STATE_OBSERVE_ONE or string.format(L.PANEL_STATE_OBSERVE, channels), P.gold, false
+end
+
+local function refreshChips(frame, runtime)
+  local w = frame.widgets
+  local list = runtime.db.customTerms.list
+  for index = 1, math.max(#list, #w.chips) do
+    local entry, chip = list[index], w.chips[index]
+    if entry and not chip then
+      chip = newChip(w.termsCard, runtime)
+      w.chips[index] = chip
+    end
+    if entry then
+      chip.termId = entry.id
+      chip.label:SetWidth(0) -- measure the natural width
+      chip.label:SetText(Normalize.EscapeForDisplay(entry.text))
+      local textW = math.min(TextWidth(chip.label), CONTENT - 2 * INSET - 34)
+      chip.label:SetWidth(textW)
+      chip:SetWidth(10 + textW + 6 + 16 + 6)
+      Place(chip.remove, chip, 10 + textW + 6, 4)
+      chip:SetAlpha(entry.enabled and 1 or 0.6)
+      chip:Show()
+    elseif chip then
+      chip.termId = nil
+      chip:Hide()
+    end
+  end
 end
 
 function Panel.Refresh()
@@ -265,38 +415,48 @@ function Panel.Refresh()
   if not frame then return end
   local L = ns.L
   local w = frame.widgets
-  local db = runtime.db
+  local db, engine = runtime.db, runtime.engine
 
-  w.status:SetText(table.concat(Commands.StatusLines(runtime, { compact = true }), "\n"))
+  local text, dot, filtering = stateText(runtime)
+  w.state:SetText(text)
+  Style.Paint(w.dot, dot)
+  local c = engine.counters
+  w.session:SetText(filtering and string.format(L.PANEL_SESSION_HIDDEN, c.evaluated, c.suppressed)
+    or string.format(L.PANEL_SESSION_WOULD, c.evaluated, c.wouldSuppress))
+  local notes = Commands.StatusNotes(runtime)
+  if runtime.adapter:CompatibilityLabel() ~= L.COMPAT_VERIFIED then
+    table.insert(notes, 1, string.format(L.PANEL_COMPAT, runtime.adapter:CompatibilityLabel()))
+  end
+  w.notes:SetText(table.concat(notes, "\n"))
+  w.quarantine:SetLabel(string.format(L.PANEL_QUARANTINE_COUNT, #engine.quarantine:List(engine.clock())))
+
   for index = 1, #w.toggles do
     local row = w.toggles[index]
-    row.check:SetChecked(row.get() and true or false)
+    row.switch:SetOn(row.get())
   end
 
-  local terms = {}
-  for _, entry in ipairs(db.customTerms.list) do
-    terms[#terms + 1] = entry.text
-  end
-  w.termsList:SetText(string.format(L.PANEL_TERMS_LIST, displayList(terms)))
+  refreshChips(frame, runtime)
 
   local items = runtime.adapter:ChannelList()
+  w.onlyLocalChannels = true
+  for index = 1, math.min(#items, #w.channels) do
+    local key = items[index].key
+    if key ~= "say" and key ~= "yell" then w.onlyLocalChannels = false end
+  end
   for index = 1, #w.channels do
     local slot, item = w.channels[index], items[index]
     slot.item = item
-    slot.check.item = item
     if item then
       slot.label:SetText(Normalize.EscapeForDisplay(item.label or item.key))
-      slot.check:SetChecked(item.selected and true or false)
-      slot.check:Show()
-      slot.label:Show()
+      slot.check:SetOn(item.selected)
+      slot:Show()
     else
-      slot.check:Hide()
-      slot.label:Hide()
+      slot:Hide()
     end
   end
 
-  w.authors:SetText(string.format(L.PANEL_ALLOWED, displayList(sortedKeys(db.allowlist)))
-    .. "\n" .. string.format(L.PANEL_BLOCKED, displayList(sortedKeys(db.blocklist))))
+  w.authors:SetText(string.format(L.PANEL_AUTHORS_LINE,
+    displayList(sortedKeys(db.allowlist)), displayList(sortedKeys(db.blocklist))))
 
   layout(frame)
 end
@@ -305,7 +465,7 @@ function Panel.Toggle(runtime)
   if not Panel.frame then
     local ok = pcall(Panel.Build, runtime)
     if not ok then
-      -- Missing widget template on this client: fall back to text output.
+      -- Missing widget API on this client: fall back to text output.
       Panel.frame = nil
       Commands.Execute(runtime, "status", ns.Print)
       return
