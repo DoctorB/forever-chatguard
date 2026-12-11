@@ -60,7 +60,7 @@ automatic reports or messages. Chat text is never saved to disk.
 | `/fcg clear` | Empty the quarantine |
 | `/fcg channel list` / `add <n or name>` / `remove <n or name>` | Choose channels |
 | `/fcg term add/remove/preview/on/off <text>` | Literal terms |
-| `/fcg allow`, `block`, `unallow`, `unblock <Name>` | Author lists (`Name Surname` works; realm optional) |
+| `/fcg allow`, `block`, `unallow`, `unblock <Name>` | Author lists (`Name Surname` works; realm optional; capital letters ignored) |
 | `/fcg dup on/off/<seconds>` | Repeated-text rule |
 | `/fcg dup channels on/off` | Count repeats across all watched channels |
 | `/fcg flood on/off` or `/fcg flood <seconds> <messages>` | Burst rule |

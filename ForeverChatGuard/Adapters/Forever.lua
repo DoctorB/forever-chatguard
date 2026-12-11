@@ -253,7 +253,7 @@ function Adapter:BuildMessage(event, ...)
   local authorKey = self:QualifyName(author)
   local playerGuid = type(env.UnitGUID) == "function" and env.UnitGUID("player") or nil
   local isSelf = (authorKey ~= nil and authorKey == self:PlayerKey())
-    or (type(guid) == "string" and guid ~= "" and guid == playerGuid and not isSecret(env, playerGuid))
+    or (type(guid) == "string" and guid ~= "" and not isSecret(env, playerGuid) and guid == playerGuid)
   -- Session-only manual test switch (/fcg testself): own messages are judged
   -- like anyone else's, so a player alone in a private channel can test rules.
   if self.testSelf then

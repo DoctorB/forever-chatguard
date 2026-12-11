@@ -24,6 +24,24 @@ local function paint(texture, color, alpha)
 end
 Style.Paint = paint
 
+-- Wraps a click or refresh handler: an error prints one short chat line
+-- instead of opening the client error window. Returns the wrapped function.
+local ERROR_CHARS = 80
+function Style.Safe(fn)
+  return function(...)
+    local ok, err = pcall(fn, ...)
+    if not ok then
+      local message = string.match(tostring(err), "^[^\n]*") or ""
+      message = string.gsub(message, "^.-:%d+: ", "")
+      local Normalize = ns.Core.Normalize
+      if #message > ERROR_CHARS then
+        message = Normalize.TruncateUTF8(message, ERROR_CHARS) .. "..."
+      end
+      ns.Print(string.format(ns.L.UI_ERROR, Normalize.EscapeForDisplay(message)))
+    end
+  end
+end
+
 -- Background and 1 px border on a frame. Box(frame, nil, border) draws the
 -- border only. Recolour later with frame:SetBoxColors(background, border).
 function Style.Box(frame, background, border)
@@ -138,7 +156,7 @@ function Style.Button(parent, label, width, height, kind, onClick)
     self:SetEnabled(on and true or false)
     self:SetAlpha(on and 1 or 0.45)
   end
-  button:SetScript("OnClick", function() if onClick then onClick(button) end end)
+  button:SetScript("OnClick", Style.Safe(function() if onClick then onClick(button) end end))
   return button
 end
 
@@ -220,7 +238,13 @@ function Style.Window(name, width, height, header)
   frame:SetScript("OnDragStart", frame.StartMoving)
   frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
   if type(UISpecialFrames) == "table" then
-    table.insert(UISpecialFrames, name) -- Escape closes
+    local listed = false
+    for index = 1, #UISpecialFrames do
+      if UISpecialFrames[index] == name then listed = true break end
+    end
+    if not listed then
+      table.insert(UISpecialFrames, name) -- Escape closes
+    end
   end
   frame.closeButton = Style.CloseButton(frame, 28, function() frame:Hide() end)
   frame.closeButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -12, -14)

@@ -3,6 +3,21 @@
 All notable changes to Forever ChatGuard. Versions follow `MAJOR.MINOR.PATCH`;
 pre-releases carry an explicit `-alpha.N` / `-beta.N` suffix.
 
+## Unreleased
+
+### Fixed
+
+- **Blocking and always showing a player now works however you type the
+  name.** `/fcg block bob` now also catches messages from "Bob", and
+  `/fcg allow ALICE` keeps showing "Alice". Names you already added are
+  updated once when you log in, and entries that differed only in capital
+  letters become one. Names in your lists are now shown in small letters.
+- Commands accept capital letters after `/fcg` too, for example
+  `/fcg term Add gold`. The word you add keeps the letters you typed.
+- If a button in the settings or quarantine window runs into a problem, you
+  now get one short line in chat instead of the game's error window, and
+  chat stays as it was.
+
 ## 1.2.1 - 2026-12-09
 
 ### Fixed

@@ -152,7 +152,7 @@ local function build(runtime)
   end)
   Place(frame.prev, frame, WIDTH - PAD - 100 - 8 - 100, footerY + 12)
 
-  frame:SetScript("OnShow", function() Quarantine.Refresh() end)
+  frame:SetScript("OnShow", Style.Safe(function() Quarantine.Refresh() end))
   Quarantine.frame, Quarantine.runtime = frame, runtime
   return frame
 end
@@ -196,15 +196,17 @@ function Quarantine.Refresh()
 end
 
 -- Returns true when the window could be shown on this client.
+-- A failed build is not retried (the window has a global name).
 function Quarantine.Show(runtime)
   if not Quarantine.frame then
-    local ok = pcall(build, runtime)
+    local ok = not Quarantine.buildFailed and pcall(build, runtime)
     if not ok then
       Quarantine.frame = nil
+      Quarantine.buildFailed = true
       return false
     end
   end
   Quarantine.frame:Show()
-  Quarantine.Refresh()
+  Style.Safe(Quarantine.Refresh)()
   return true
 end

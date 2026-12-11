@@ -16,3 +16,7 @@ Thumbs.db
 .DS_Store
 .vscode/
 .idea/
+
+# Local debug screenshots
+docs/layout_debug.png
+docs/probe_debug.png

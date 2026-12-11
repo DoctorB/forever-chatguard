@@ -97,6 +97,7 @@ local L = {
   RESET_DONE = "Settings restored to defaults (observe mode, no channels).",
   INVALID_VALUE = "Invalid value: %s",
   UNKNOWN_COMMAND = "Unknown command. /fcg help",
+  UI_ERROR = "That did not work (%s). Chat is unchanged.",
 
   ERR_TERM_EMPTY = "the term is empty",
   ERR_TERM_TOO_LONG = "the term is longer than %d bytes",

@@ -369,7 +369,7 @@ handlers.dup = function(runtime, args, out)
   local value = args[2]
   local ok, err, extra
   if value == "channels" then
-    local flag = args[3]
+    local flag = args[3] and Normalize.LowerASCII(args[3])
     if flag ~= "on" and flag ~= "off" then
       reportError(out, "channels " .. tostring(flag or ""))
       return
@@ -416,6 +416,10 @@ function Commands.Execute(runtime, input, out)
   input = type(input) == "string" and input or ""
   local args = words(input)
   local name = Normalize.LowerASCII(args[1] or "")
+  -- Keywords are case-insensitive ("/fcg Term Add x"). Free text such as a
+  -- term or a name is read from the raw input, so its case is kept.
+  args[1] = name
+  if args[2] then args[2] = Normalize.LowerASCII(args[2]) end
   local handler = handlers[name]
   if not handler then
     out(L().UNKNOWN_COMMAND)

@@ -12,6 +12,7 @@ local Commands = ns.UI.Commands
 local Style = ns.UI.Style
 local P = Style.PALETTE
 local Place, TextHeight, TextWidth = Style.Place, Style.TextHeight, Style.TextWidth
+local Safe = Style.Safe
 
 local Panel = {}
 ns.UI.Panel = Panel
@@ -82,12 +83,12 @@ local function newChip(frame, runtime)
   Style.Tooltip(chip.remove, function()
     return string.format(L.PANEL_TERM_REMOVE, chip.label:GetText() or "")
   end)
-  chip.remove:SetScript("OnClick", function()
+  chip.remove:SetScript("OnClick", Safe(function()
     if chip.termId then
       Commands.Execute(runtime, "term remove " .. chip.termId, ns.Print)
       Panel.Refresh()
     end
-  end)
+  end))
   return chip
 end
 
@@ -158,10 +159,10 @@ function Panel.Build(runtime)
     local switch = Style.Switch(row)
     local divider = Style.Rect(w.rulesCard, P.line)
     divider:SetHeight(1)
-    row:SetScript("OnClick", function()
+    row:SetScript("OnClick", Safe(function()
       spec[4](not spec[3]())
       Panel.Refresh()
-    end)
+    end))
     w.toggles[index] = { row = row, label = label, help = help, switch = switch, divider = divider, get = spec[3] }
   end
 
@@ -216,7 +217,7 @@ function Panel.Build(runtime)
     slot.label = Style.Label(slot, 13, P.text)
     slot.label:SetWidth(columnWidth - 8 - 24)
     slot.label:SetPoint("TOPLEFT", slot, "TOPLEFT", 24, -2)
-    slot:SetScript("OnClick", function(self)
+    slot:SetScript("OnClick", Safe(function(self)
       local item = self.item
       if not item then return end
       if item.selected then
@@ -225,7 +226,7 @@ function Panel.Build(runtime)
         store:SelectChannel(item.key, item.label)
       end
       Panel.Refresh()
-    end)
+    end))
     w.channels[index] = slot
   end
 
@@ -234,12 +235,12 @@ function Panel.Build(runtime)
   w.footerRule:SetHeight(1)
   w.authors = Style.Wrap(Style.Label(frame, 11, P.dim), CONTENT)
 
-  frame:SetScript("OnShow", function() Panel.Refresh() end)
+  frame:SetScript("OnShow", Safe(function() Panel.Refresh() end))
   -- Never keep keyboard focus once the panel is closed.
   frame:SetScript("OnHide", function() w.termBox:ClearFocus() end)
-  store:OnChange(function()
-    if frame:IsShown() then Panel.Refresh() end
-  end)
+  store:OnChange(Safe(function()
+    if Panel.frame == frame and frame:IsShown() then Panel.Refresh() end
+  end))
   Panel.frame = frame
   Panel.runtime = runtime
   return frame
@@ -463,10 +464,13 @@ end
 
 function Panel.Toggle(runtime)
   if not Panel.frame then
-    local ok = pcall(Panel.Build, runtime)
+    -- A failed build is not retried: the window has a global name and a
+    -- second attempt would create a duplicate frame.
+    local ok = not Panel.buildFailed and pcall(Panel.Build, runtime)
     if not ok then
       -- Missing widget API on this client: fall back to text output.
       Panel.frame = nil
+      Panel.buildFailed = true
       Commands.Execute(runtime, "status", ns.Print)
       return
     end

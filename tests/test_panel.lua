@@ -365,3 +365,46 @@ T.Case("quarantine window: hidden entries carry their own tag", function()
   T.Eq(frame.page.text, "1-1 di 1")
   checkGeometry(ui, frame)
 end)
+
+T.Case("window click errors print one line instead of raising", function()
+  local _, ns, runtime, frame = buildPanel(nil)
+  runtime.store.SetDuplicate = function() error("boom") end
+  local before = #ns.printed
+  frame.widgets.toggles[3].row:Click()
+  T.Eq(#ns.printed, before + 1, "one line printed")
+  T.Ok(ns.printed[#ns.printed]:find("boom", 1, true), "short reason shown")
+  local ui = newUI()
+  local runtime2 = runtimeWith(ns)
+  withUI(ui, function()
+    T.Ok(ns.UI.Quarantine.Show(runtime2))
+    ns.UI.Quarantine.frame.rows[1].entry = { seq = 1 }
+    ns.UI.Quarantine.Refresh = function() error("refresh failed") end
+    ns.UI.Quarantine.frame.rows[1].allow:Click()
+  end)
+  T.Ok(ns.printed[#ns.printed]:find("refresh failed", 1, true))
+end)
+
+T.Case("a window that fails to build is not built twice", function()
+  local ui = newUI()
+  local ns = T.LoadAddon()
+  local runtime = runtimeWith(ns)
+  local create = ui.CreateFrame
+  local named = 0
+  ui.CreateFrame = function(kind, name, parent, template)
+    if name == "ForeverChatGuardPanel" then named = named + 1 end
+    if kind == "EditBox" then error("no edit boxes on this client") end
+    return create(kind, name, parent, template)
+  end
+  withUI(ui, function()
+    ns.UI.Panel.Toggle(runtime)
+    ns.UI.Panel.Toggle(runtime)
+    local listed = 0
+    for _, name in ipairs(UISpecialFrames) do
+      if name == "ForeverChatGuardPanel" then listed = listed + 1 end
+    end
+    T.Eq(listed, 1, "Escape list entry added once")
+  end)
+  T.Eq(named, 1, "named frame created once")
+  T.Eq(ns.UI.Panel.frame, nil)
+  runtime.store:SetEnabled(false) -- the half-built window never refreshes
+end)

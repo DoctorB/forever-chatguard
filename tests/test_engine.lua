@@ -1,7 +1,7 @@
 local F = T.F
 
 T.Case("disabled addon: every message passes", function()
-  local ctx = F.Engine({ configure = function(db) db.enabled = false; db.blocklist[F.ALICE] = true end })
+  local ctx = F.Engine({ configure = function(db) db.enabled = false; db.blocklist[F.Listed(F.ALICE)] = true end })
   for _ = 1, 3 do
     local d, hide = F.Deliver(ctx, { text = "same" })
     T.Eq(d.reason, "DISABLED")
@@ -57,7 +57,7 @@ T.Case("unselected channel passes and does not touch rate state", function()
 end)
 
 T.Case("whisper/party/guild/system pass even for a blocked author", function()
-  local ctx = F.Engine({ configure = function(db) db.blocklist[F.ALICE] = true; db.mode = "filter" end })
+  local ctx = F.Engine({ configure = function(db) db.blocklist[F.Listed(F.ALICE)] = true; db.mode = "filter" end })
   for _, event in ipairs({ "CHAT_MSG_WHISPER", "CHAT_MSG_PARTY", "CHAT_MSG_GUILD", "CHAT_MSG_SYSTEM" }) do
     local d, hide = F.Deliver(ctx, { event = event, eligible = false })
     T.Eq(d.reason, "OUT_OF_SCOPE", event)
@@ -66,27 +66,27 @@ T.Case("whisper/party/guild/system pass even for a blocked author", function()
 end)
 
 T.Case("own message passes", function()
-  local ctx = F.Engine({ configure = function(db) db.blocklist[F.ALICE] = true end })
+  local ctx = F.Engine({ configure = function(db) db.blocklist[F.Listed(F.ALICE)] = true end })
   T.Eq(F.Deliver(ctx, { isSelf = true }).reason, "SELF")
 end)
 
 T.Case("author on both lists passes via allowlist", function()
   local ctx = F.Engine({ configure = function(db)
-    db.allowlist[F.ALICE] = true
-    db.blocklist[F.ALICE] = true
+    db.allowlist[F.Listed(F.ALICE)] = true
+    db.blocklist[F.Listed(F.ALICE)] = true
   end })
   T.Eq(F.Deliver(ctx).reason, "ALLOWLIST")
   T.Eq(#ctx.ns.Core.Config.Conflicts(ctx.db), 1)
 end)
 
 T.Case("blocklist suppresses only in selected channels", function()
-  local ctx = F.Engine({ configure = function(db) db.blocklist[F.ALICE] = true end })
+  local ctx = F.Engine({ configure = function(db) db.blocklist[F.Listed(F.ALICE)] = true end })
   T.Eq(F.Deliver(ctx).reason, "BLOCKLIST")
   T.Eq(F.Deliver(ctx, { channelKey = "custom:mine" }).reason, "OUT_OF_SCOPE")
 end)
 
 T.Case("same name on another realm is a different author", function()
-  local ctx = F.Engine({ configure = function(db) db.blocklist[F.ALICE] = true end })
+  local ctx = F.Engine({ configure = function(db) db.blocklist[F.Listed(F.ALICE)] = true end })
   T.Eq(F.Deliver(ctx, { authorKey = F.ALICE_OTHER_REALM }).reason, "PASS")
 end)
 
@@ -224,7 +224,7 @@ T.Case("priority: blocklist > custom term > duplicate > flood", function()
 end)
 
 T.Case("higher-priority rule still updates duplicate history once", function()
-  local ctx = F.Engine({ configure = function(db) db.blocklist[F.ALICE] = true end })
+  local ctx = F.Engine({ configure = function(db) db.blocklist[F.Listed(F.ALICE)] = true end })
   T.Eq(F.Deliver(ctx, { text = "hello" }).reason, "BLOCKLIST")
   ctx.store:SetListed("blocklist", F.ALICE, false)
   T.Eq(F.Deliver(ctx, { text = "hello" }).reason, "DUPLICATE", "window opened by the blocked delivery")
@@ -281,7 +281,7 @@ T.Case("missing message id with stateful disabled: explicit degradation", functi
   local ctx = F.Engine({ capabilities = { analysis = true, filter = true, stateful = false },
     configure = function(db)
       db.flood.enabled = true
-      db.blocklist[F.BOB] = true
+      db.blocklist[F.Listed(F.BOB)] = true
       db.customTerms.enabled = true
       db.customTerms.list = { { id = 1, text = "gold", enabled = true } }
     end })
@@ -313,7 +313,7 @@ T.Case("invalid inputs pass without errors", function()
 end)
 
 T.Case("oversized text passes unanalysed and is counted", function()
-  local ctx = F.Engine({ configure = function(db) db.blocklist[F.ALICE] = true end })
+  local ctx = F.Engine({ configure = function(db) db.blocklist[F.Listed(F.ALICE)] = true end })
   local d = F.Deliver(ctx, { text = string.rep("x", 4097) })
   T.Eq(d.reason, "INVALID_INPUT")
   T.Eq(ctx.engine.counters.oversized, 1)
@@ -322,7 +322,7 @@ end)
 
 T.Case("engine error fails open and trips the breaker after 3 in 60s", function()
   local notices = 0
-  local ctx = F.Engine({ configure = function(db) db.mode = "filter"; db.blocklist[F.ALICE] = true end,
+  local ctx = F.Engine({ configure = function(db) db.mode = "filter"; db.blocklist[F.Listed(F.ALICE)] = true end,
     onBreaker = function() notices = notices + 1 end })
   local original = ctx.engine.Evaluate
   ctx.engine.Evaluate = function() error("induced") end
@@ -366,7 +366,7 @@ T.Case("rule change invalidates cached decisions", function()
 end)
 
 T.Case("allowing an author changes future decisions", function()
-  local ctx = F.Engine({ configure = function(db) db.blocklist[F.ALICE] = true end })
+  local ctx = F.Engine({ configure = function(db) db.blocklist[F.Listed(F.ALICE)] = true end })
   T.Eq(F.Deliver(ctx).reason, "BLOCKLIST")
   ctx.store:SetListed("allowlist", F.ALICE, true)
   T.Eq(F.Deliver(ctx).reason, "ALLOWLIST")
@@ -384,7 +384,7 @@ T.Case("changing a window clears only that history", function()
 end)
 
 T.Case("disabling mid-session: new messages pass immediately", function()
-  local ctx = F.Engine({ configure = function(db) db.mode = "filter"; db.blocklist[F.ALICE] = true end })
+  local ctx = F.Engine({ configure = function(db) db.mode = "filter"; db.blocklist[F.Listed(F.ALICE)] = true end })
   T.Ok(select(2, F.Deliver(ctx)))
   ctx.store:SetEnabled(false)
   local d, hide = F.Deliver(ctx)
@@ -432,7 +432,7 @@ end)
 
 T.Case("quarantine respects max entries and TTL", function()
   local ctx = F.Engine({ configure = function(db)
-    db.blocklist[F.ALICE] = true
+    db.blocklist[F.Listed(F.ALICE)] = true
     db.quarantine.maxEntries = 20
     db.quarantine.ttlSeconds = 60
   end })
@@ -447,7 +447,7 @@ T.Case("quarantine respects max entries and TTL", function()
 end)
 
 T.Case("quarantine keeps the original text unchanged", function()
-  local ctx = F.Engine({ configure = function(db) db.blocklist[F.ALICE] = true end })
+  local ctx = F.Engine({ configure = function(db) db.blocklist[F.Listed(F.ALICE)] = true end })
   local raw = "WTS " .. F.ITEM_A .. "  "
   F.Deliver(ctx, { text = raw })
   T.Eq(ctx.engine.quarantine:List(ctx.clock.now())[1].text, raw)

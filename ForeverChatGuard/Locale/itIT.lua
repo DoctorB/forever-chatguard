@@ -101,6 +101,7 @@ local T = {
   RESET_DONE = "Impostazioni ripristinate (osservazione, nessun canale).",
   INVALID_VALUE = "Valore non valido: %s",
   UNKNOWN_COMMAND = "Comando sconosciuto. /fcg help",
+  UI_ERROR = "Operazione non riuscita (%s). La chat non cambia.",
 
   ERR_TERM_EMPTY = "il termine è vuoto",
   ERR_TERM_TOO_LONG = "il termine supera %d byte",

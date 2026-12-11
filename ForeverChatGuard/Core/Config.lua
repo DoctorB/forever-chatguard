@@ -53,9 +53,16 @@ function Config.ValidateTermText(text)
   return trimmed
 end
 
--- Author keys are "Name-Realm". On WoW Forever a name may hold a first name
+-- Author keys are "name-realm". On WoW Forever a name may hold a first name
 -- and a surname ("Name Surname", verified 2026-10-14), so single inner spaces
 -- are kept. The adapter qualifies bare names with the player's realm first.
+-- Keys are folded to lower case (ASCII letters only; other UTF-8 bytes are
+-- kept), so "/fcg block bob" matches "Bob" in chat. The engine folds the
+-- author the same way before looking it up.
+function Config.AuthorKey(key)
+  return Normalize.LowerASCII(key)
+end
+
 function Config.ValidateAuthorKey(key)
   if type(key) ~= "string" then
     return nil
@@ -64,7 +71,7 @@ function Config.ValidateAuthorKey(key)
   if not value or find(value, "|", 1, true) then
     return nil
   end
-  return value
+  return Config.AuthorKey(value)
 end
 
 -- Migrations: each step takes a copy at version N and returns version N+1.
@@ -72,6 +79,27 @@ end
 Config.MIGRATIONS = {
   [0] = function(db)
     db.schemaVersion = 1
+    return db
+  end,
+  -- 1 -> 2: author lists become case-insensitive. Keys are folded to lower
+  -- case; entries differing only by case merge into one.
+  [1] = function(db)
+    for _, listName in ipairs({ "allowlist", "blocklist" }) do
+      local list = db[listName]
+      if type(list) == "table" then
+        local folded = {}
+        for key, value in pairs(list) do
+          if type(key) == "string" then
+            local k = Config.AuthorKey(key)
+            if folded[k] ~= true then folded[k] = value end
+          else
+            folded[key] = value
+          end
+        end
+        db[listName] = folded
+      end
+    end
+    db.schemaVersion = 2
     return db
   end,
 }

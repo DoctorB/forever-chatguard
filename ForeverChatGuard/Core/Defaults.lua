@@ -4,7 +4,8 @@ local _, ns = ...
 local Defaults = {}
 ns.Core.Defaults = Defaults
 
-Defaults.SCHEMA_VERSION = 1
+-- 2: author list keys are lower case (names match whatever case is typed).
+Defaults.SCHEMA_VERSION = 2
 
 -- User-facing option ranges.
 Defaults.RANGES = {

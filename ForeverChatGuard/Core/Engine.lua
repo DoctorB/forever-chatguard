@@ -127,7 +127,9 @@ function Engine:Evaluate(message)
   if message.isSelf then
     return allow("SELF")
   end
-  if db.allowlist[author] then
+  -- List keys are lower case (Config.ValidateAuthorKey): fold the same way.
+  local listed = Normalize.LowerASCII(author)
+  if db.allowlist[listed] then
     return allow("ALLOWLIST")
   end
 
@@ -146,7 +148,7 @@ function Engine:Evaluate(message)
     end
   end
 
-  if db.blocklist[author] then
+  if db.blocklist[listed] then
     return suppress("BLOCKLIST")
   end
   if db.customTerms.enabled then

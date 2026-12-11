@@ -9,6 +9,11 @@ F.ALICE = "Alice-Realm"
 F.BOB = "Bob-Realm"
 F.ALICE_OTHER_REALM = "Alice-OtherRealm"
 
+-- Author list keys as stored (lower case, see Config.ValidateAuthorKey).
+function F.Listed(key)
+  return string.lower(key)
+end
+
 F.ITEM_A = "|cffa335ee|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r"
 F.ITEM_B = "|cffa335ee|Hitem:99999::::::::60:::::|h[Thunderfury]|h|r"
 F.UTF8 = "Vendo pozioni a prezzo onesto, città: Undercity — più info in sussurro ✓"
