@@ -3,7 +3,7 @@
 All notable changes to Forever ChatGuard. Versions follow `MAJOR.MINOR.PATCH`;
 pre-releases carry an explicit `-alpha.N` / `-beta.N` suffix.
 
-## Unreleased
+## 1.2.2 - 2026-12-11
 
 ### Fixed
 
